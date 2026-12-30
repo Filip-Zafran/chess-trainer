@@ -3,7 +3,6 @@ import { Chess, type Square } from "chess.js";
 import { Chessboard } from "react-chessboard";
 import { openingLessons } from "../data/openings";
 import { recordTrainingAttempt } from "../storage/trainingStore";
-import { recordTrainingAttempt } from "../storage/trainingStore";
 
 export function OpeningTrainerPage() {
   const [lessonId, setLessonId] = useState(openingLessons[0].id);
@@ -39,7 +38,6 @@ export function OpeningTrainerPage() {
       }
       setPly((value) => value + 1);
       if (ply + 1 === lesson.sanMoves.length) recordTrainingAttempt("opening", lesson.id, true);
-      if (ply + 1 === lesson.sanMoves.length) recordTrainingAttempt("opening", lesson.id, true);
       setSelected(null);
       setMessage("Correct: " + played.san + ". " + (mode === "learn" ? lesson.purpose : "Keep the full line in mind."));
       return true;
@@ -49,7 +47,7 @@ export function OpeningTrainerPage() {
   }
 
   function clickSquare(square: string) {
-    if (selected && targetSquares.includes(square)) {
+    if (selected && targetSquares.includes(square as Square)) {
       if (makeMove(selected, square)) return;
     }
     const piece = game.get(square as Square);
@@ -62,7 +60,6 @@ export function OpeningTrainerPage() {
       const next = new Chess(game.fen());
       const move = next.move(expected);
       setPly((value) => value + 1);
-      if (ply + 1 === lesson.sanMoves.length) recordTrainingAttempt("opening", lesson.id, true);
       if (ply + 1 === lesson.sanMoves.length) recordTrainingAttempt("opening", lesson.id, true);
       setSelected(null);
       setMessage(move.san + ": " + lesson.purpose);
@@ -81,7 +78,7 @@ export function OpeningTrainerPage() {
     <h1>Opening trainer<span className="accent-dot">.</span></h1>
     <p className="welcome-subtitle">Practise a small starter set of legal repertoire lines and learn their plans.</p>
     <div className="opening-layout">
-      <div className="opening-board"><Chessboard options={{ id: "opening-trainer-board", position: game.fen(), boardOrientation: "white", allowDragging: Boolean(expected), showNotation: true, squareStyles, canDragPiece: ({ piece }) => Boolean(expected) && piece[0] === game.turn(), onPieceDrop: ({ sourceSquare, targetSquare }) => makeMove(sourceSquare, targetSquare), onSquareClick: ({ square }) => clickSquare(square) }} /></div>
+      <div className="opening-board"><Chessboard options={{ id: "opening-trainer-board", position: game.fen(), boardOrientation: "white", allowDragging: Boolean(expected), showNotation: true, squareStyles, canDragPiece: ({ piece }) => Boolean(expected) && piece.pieceType[0] === game.turn(), onPieceDrop: ({ sourceSquare, targetSquare }) => targetSquare ? makeMove(sourceSquare, targetSquare) : false, onSquareClick: ({ square }) => clickSquare(square) }} /></div>
       <div className="game-sidebar">
         <section className="game-panel"><div className="eyebrow small-eyebrow">OPENING LINE</div><label className="settings-field"><span>Select lesson</span><select value={lessonId} onChange={(event) => chooseLesson(event.target.value)}>{openingLessons.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
           <div className="side-choice" role="group" aria-label="Practice mode"><button className={mode === "learn" ? "selected" : ""} onClick={() => setMode("learn")}>Learn</button><button className={mode === "memorise" ? "selected" : ""} onClick={() => setMode("memorise")}>Memorise</button></div>

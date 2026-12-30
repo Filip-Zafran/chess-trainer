@@ -39,7 +39,7 @@ export function TacticalTrainerPage() {
   }
 
   function clickSquare(square: string) {
-    if (selected && targets.includes(square) && attempt(selected, square)) return;
+    if (selected && targets.includes(square as Square) && attempt(selected, square)) return;
     const piece = position.get(square as Square);
     setSelected(piece?.color === position.turn() ? square : null);
   }
@@ -60,7 +60,7 @@ export function TacticalTrainerPage() {
     <h1>Tactical trainer<span className="accent-dot">.</span></h1>
     <p className="welcome-subtitle">A starter exercise with a legal, checked solution. More curated positions can be added to this library.</p>
     <div className="tactical-layout">
-      <div className="tactical-board"><Chessboard options={{ id: "tactical-trainer-board", position: display.fen(), boardOrientation: "white", allowDragging: !solved && !showSolution, showNotation: true, squareStyles, canDragPiece: ({ piece }) => !solved && !showSolution && piece[0] === position.turn(), onPieceDrop: ({ sourceSquare, targetSquare }) => attempt(sourceSquare, targetSquare), onSquareClick: ({ square }) => clickSquare(square) }} /></div>
+      <div className="tactical-board"><Chessboard options={{ id: "tactical-trainer-board", position: display.fen(), boardOrientation: "white", allowDragging: !solved && !showSolution, showNotation: true, squareStyles, canDragPiece: ({ piece }) => !solved && !showSolution && piece.pieceType[0] === position.turn(), onPieceDrop: ({ sourceSquare, targetSquare }) => targetSquare ? attempt(sourceSquare, targetSquare) : false, onSquareClick: ({ square }) => clickSquare(square) }} /></div>
       <div className="game-sidebar">
         <section className="game-panel"><div className="eyebrow small-eyebrow">TACTICAL EXERCISE</div><h2 className="tactical-title">{exercise.title}</h2><span className="tactical-theme">{exercise.theme}</span><p className="opening-message">{message}</p>
           {!solved && !showSolution && <div className="tactical-actions"><button onClick={() => { setShowHint(true); setMessage("Hint: the black king is boxed in. Check whether the queen can capture with check."); }}>Give me a hint</button>{showHint && <button onClick={() => { setShowSolution(true); setMessage("Solution shown. Reset to try again."); }}>Show solution</button>}</div>}

@@ -48,7 +48,7 @@ export function GameAnalysisPage() {
       const now = new Date().toISOString();
       const imported: ChessGame = { id: globalThis.crypto?.randomUUID?.() ?? "import-" + Date.now(), createdAt: now, updatedAt: now, initialFen, currentFen: replay.fen(), moves, result: headers.Result === "1-0" || headers.Result === "0-1" || headers.Result === "1/2-1/2" ? headers.Result : "*", source: "pgn-import", opponent: "analysis-only" };
       saveGame(imported);
-      setLoaded({ game: imported, headers });
+      setLoaded({ game: imported, headers: Object.fromEntries(Object.entries(headers).filter((entry): entry is [string, string] => typeof entry[1] === "string")) });
       setPly(0);
       setError("");
       setNotice("Game loaded and saved locally. Select a move to inspect its resulting position.");

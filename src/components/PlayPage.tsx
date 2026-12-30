@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Chess, type Move, type Square } from "chess.js";
 import { Chessboard } from "react-chessboard";
-import type { ChessGame, EngineScore, PrincipalVariation, RecordedMove, UciMove, WeaknessCategory } from "../shared/chess";
+import type { ChessGame, EngineScore, PrincipalVariation, PromotionPiece, RecordedMove, UciMove, WeaknessCategory } from "../shared/chess";
 import { useStockfish } from "../hooks/useStockfish";
 import { deleteSavedGame, listSavedGames, saveGame } from "../storage/gameStore";
 import { readPreferences } from "../storage/preferences";
@@ -19,6 +19,11 @@ type PendingPromotion = { from: string; to: string };
 type PlayerSideChoice = "white" | "black" | "random";
 type PendingCoachPosition = { gameId: string; ply: number; fenBefore: string; fen: string; san: string; move: UciMove; color: "w" | "b"; before: EngineScore; alternatives: PrincipalVariation[] };
 type LocalCoachFeedback = { san: string; classification: string; before: EngineScore; after: EngineScore; lossCp: number; alternatives: PrincipalVariation[]; summary: string; ai?: { summary: string; why: string; accomplishes: string[]; weaknesses: string[]; missedOpportunities: string[]; threats: string[]; longTermPlan: string } };
+
+function toUciMove(move: Pick<Move, "from" | "to" | "promotion">): UciMove {
+  const promotion: PromotionPiece | undefined = move.promotion === "q" || move.promotion === "r" || move.promotion === "b" || move.promotion === "n" ? move.promotion : undefined;
+  return { from: move.from, to: move.to, ...(promotion ? { promotion } : {}) };
+}
 
 export function PlayPage({ onBack }: { onBack: () => void }) {
   const preferences = readPreferences();
@@ -107,13 +112,13 @@ export function PlayPage({ onBack }: { onBack: () => void }) {
           fenBefore: game.fen(),
           fen: candidate.fen(),
           san: move.san,
-          move: { from: move.from, to: move.to, ...(move.promotion ? { promotion: move.promotion } : {}) },
+          move: toUciMove(move),
           color: move.color,
           before: beforeAnalysis.score,
           alternatives: beforeAnalysis.principalVariations,
         } : null);
       }
-      const uciMove: UciMove = { from: move.from, to: move.to, ...(move.promotion ? { promotion: move.promotion } : {}) };
+      const uciMove = toUciMove(move);
       const nextTimeline = [...timeline.slice(0, cursor), uciMove];
       const playedAt = new Date().toISOString();
       setTimeline(nextTimeline);
@@ -148,7 +153,7 @@ export function PlayPage({ onBack }: { onBack: () => void }) {
   function handleSquareClick(square: string) {
     setNotice("");
     if (pendingPromotion || !isPlayersTurn || engineMovePending || isGameOver) return;
-    if (selectedSquare && moveTargets.includes(square)) {
+    if (selectedSquare && moveTargets.includes(square as Square)) {
       tryMove(selectedSquare, square);
       return;
     }
@@ -303,7 +308,7 @@ export function PlayPage({ onBack }: { onBack: () => void }) {
       const importedMoves = imported.history({ verbose: true }).map((move) => ({
         from: move.from,
         to: move.to,
-        ...(move.promotion ? { promotion: move.promotion } : {}),
+        ...(move.promotion === "q" || move.promotion === "r" || move.promotion === "b" || move.promotion === "n" ? { promotion: move.promotion } : {}),
       }));
       const now = new Date().toISOString();
       setInitialFen(startFen);
@@ -371,7 +376,7 @@ export function PlayPage({ onBack }: { onBack: () => void }) {
           ply: index + 1,
           color: move.color,
           san: move.san,
-          uci: { from: move.from, to: move.to, ...(move.promotion ? { promotion: move.promotion } : {}) },
+          uci: toUciMove(move),
           fenBefore,
           fenAfter: replay.fen(),
           playedAt: moveTimes[index] ?? gameCreatedAt,
@@ -413,7 +418,7 @@ export function PlayPage({ onBack }: { onBack: () => void }) {
       .slice(0, preferences.alternativeCount);
     const classification = classifyMoveLoss(lossCp);
     const best = alternatives[0];
-    const summary = best?.san.length
+    const summary = best?.san?.length
       ? `Stockfish prefers ${best.san[0]} in this position. The move changed your evaluation by about ${lossCp} centipawns from your perspective.`
       : `Stockfish evaluated the position after ${pendingCoach.san}. The estimated change from your perspective is ${lossCp} centipawns.`;
     setCoachFeedback({ san: pendingCoach.san, classification, before: pendingCoach.before, after, lossCp, alternatives, summary });
@@ -519,8 +524,8 @@ export function PlayPage({ onBack }: { onBack: () => void }) {
                 showAnimations: true,
                 animationDurationInMs: 140,
                 squareStyles,
-                canDragPiece: ({ piece }) => piece[0] === game.turn() && game.turn() === playerColor && !isGameOver && !engineMovePending,
-                onPieceDrop: ({ sourceSquare, targetSquare }) => tryMove(sourceSquare, targetSquare),
+                canDragPiece: ({ piece }) => piece.pieceType[0] === game.turn() && game.turn() === playerColor && !isGameOver && !engineMovePending,
+                onPieceDrop: ({ sourceSquare, targetSquare }) => targetSquare ? tryMove(sourceSquare, targetSquare) : false,
                 onSquareClick: ({ square }) => handleSquareClick(square),
               }}
             />
@@ -568,7 +573,7 @@ export function PlayPage({ onBack }: { onBack: () => void }) {
           <section className="game-panel engine-panel">
             <div className="game-panel-heading"><div><div className="eyebrow small-eyebrow">POSITION EVALUATION</div><h2>Stockfish analysis</h2></div><span className={`engine-state-chip ${engine.status}`}><i />{engine.status === "loading" ? "LOADING" : engine.status === "analyzing" ? "ANALYZING" : engine.status === "error" ? "OFFLINE" : "READY"}</span></div>
             <div className="engine-score-row"><strong>{formatScore(evaluation)}</strong><span>{engine.analysis ? `DEPTH ${engine.analysis.depth}` : "AWAITING ANALYSIS"}</span></div>
-            {engine.error ? <p className="engine-error">{engine.error}</p> : engine.analysis?.principalVariations.length ? <div className="engine-lines">{engine.analysis.principalVariations.map((variation, index) => <div className="engine-line" key={`${variation.moves[0]?.from}-${variation.moves[0]?.to}-${index}`}><span className="engine-line-number">{index + 1}</span><div><strong>{variation.san.slice(0, 7).join(" ") || "No legal continuation"}</strong><span>{formatScore(variation.score)} · principal variation</span></div></div>)}</div> : <p className="engine-waiting">The local engine is evaluating this position. Analysis stays on this device.</p>}
+            {engine.error ? <p className="engine-error">{engine.error}</p> : engine.analysis?.principalVariations.length ? <div className="engine-lines">{engine.analysis.principalVariations.map((variation, index) => <div className="engine-line" key={`${variation.moves[0]?.from}-${variation.moves[0]?.to}-${index}`}><span className="engine-line-number">{index + 1}</span><div><strong>{variation.san?.slice(0, 7).join(" ") || "No legal continuation"}</strong><span>{formatScore(variation.score)} · principal variation</span></div></div>)}</div> : <p className="engine-waiting">The local engine is evaluating this position. Analysis stays on this device.</p>}
             {isEngineTurn && <button className="engine-play-button" onClick={() => void makeEngineMove()} disabled={engineMovePending || engine.status === "loading" || engine.status === "error"}><span>{engineMovePending ? "Stockfish is thinking…" : "Continue · Stockfish move"}</span><span>↗</span></button>}
           </section>
           {coachFeedback && preferences.coachingMode !== "silent" && (preferences.coachingMode !== "critical-moments" || coachFeedback.lossCp >= 35) && <section className="game-panel coach-feedback-panel">
@@ -576,7 +581,7 @@ export function PlayPage({ onBack }: { onBack: () => void }) {
             <div className="coach-evaluation"><span>{formatScore(coachFeedback.before)}</span><i>→</i><strong>{formatScore(coachFeedback.after)}</strong><small>White perspective</small></div>
             {preferences.coachingMode === "socratic" && !showCoachReveal ? <><p>Before seeing an alternative, ask: what changed after {coachFeedback.san}, and which piece or square became more vulnerable?</p><button className="coach-reveal-button" onClick={() => setShowCoachReveal(true)}>Reveal the engine explanation</button></> : preferences.coachingMode === "hint" && !showCoachReveal ? <><p>{hintLevel === 0 ? "Start by checking every forcing move: checks, captures, and threats." : "Compare the legal candidate lines below and look at which pieces they attack."}</p><button className="coach-reveal-button" onClick={() => hintLevel === 0 ? setHintLevel(1) : setShowCoachReveal(true)}>{hintLevel === 0 ? "Give me another hint" : "Reveal the explanation"}</button></> : <p>{coachFeedback.ai?.summary ?? coachFeedback.summary}</p>}
             {showCoachReveal && coachFeedback.ai && <div className="ai-coach-details"><p>{coachFeedback.ai.why}</p>{coachFeedback.ai.accomplishes.length > 0 && <div><strong>What it accomplishes</strong><ul>{coachFeedback.ai.accomplishes.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}{coachFeedback.ai.weaknesses.length > 0 && <div><strong>Weaknesses created</strong><ul>{coachFeedback.ai.weaknesses.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}{coachFeedback.ai.missedOpportunities.length > 0 && <div><strong>Missed opportunities</strong><ul>{coachFeedback.ai.missedOpportunities.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}{coachFeedback.ai.threats.length > 0 && <div><strong>Opponent threats</strong><ul>{coachFeedback.ai.threats.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}<p><strong>Long-term plan:</strong> {coachFeedback.ai.longTermPlan}</p></div>}
-            {showCoachReveal && coachFeedback.alternatives.length > 0 && <div className="coach-alternatives"><strong>Engine alternatives</strong>{coachFeedback.alternatives.map((line, index) => <div key={`${line.moves[0]?.from}-${line.moves[0]?.to}-${index}`}><code>{line.san.slice(0, 5).join(" ")}</code><span>{formatScore(line.score)}</span></div>)}</div>}
+            {showCoachReveal && coachFeedback.alternatives.length > 0 && <div className="coach-alternatives"><strong>Engine alternatives</strong>{coachFeedback.alternatives.map((line, index) => <div key={`${line.moves[0]?.from}-${line.moves[0]?.to}-${index}`}><code>{line.san?.slice(0, 5).join(" ")}</code><span>{formatScore(line.score)}</span></div>)}</div>}
             {preferences.coachingMode === "retry" && <button className="coach-reveal-button" onClick={() => { const opponentReply = history.at(-1)?.color !== playerColor; setCursor(Math.max(0, cursor - (opponentReply ? 2 : 1))); setCoachFeedback(null); }}>Retry this move</button>}
             <p className="coach-method">Classification uses evaluation loss: excellent ≤15 cp, good ≤35, inaccuracy ≤70, mistake ≤150, blunder &gt;150. Brilliant labels require richer evidence and are not assigned here.</p>
           </section>}

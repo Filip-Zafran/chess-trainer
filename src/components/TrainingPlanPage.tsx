@@ -3,7 +3,7 @@ import { readPreferences } from "../storage/preferences";
 import type { TrainingKind } from "../storage/trainingStore";
 
 type TrainingSection = "opening" | "tactics" | "strategy" | "endgame" | "play";
-const destinations: Record<TrainingSection, string> = { opening: "opening", tactics: "tactics", strategy: "strategy", endgame: "endgame", play: "play" };
+const destinations: Record<TrainingSection, TrainingSection> = { opening: "opening", tactics: "tactics", strategy: "strategy", endgame: "endgame", play: "play" };
 
 export function TrainingPlanPage({ onNavigate }: { onNavigate: (id: TrainingSection) => void }) {
   const prefs = readPreferences();
