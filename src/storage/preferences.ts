@@ -18,7 +18,7 @@ export const DEFAULT_PREFERENCES: TrainerPreferences = {
   trainingMinutes: 45,
   analysisDepth: 14,
   alternativeCount: 3,
-  automaticContinuation: false,
+  automaticContinuation: true,
   language: "English",
 };
 
