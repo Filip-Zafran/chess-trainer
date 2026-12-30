@@ -1,0 +1,29 @@
+{
+  "name": "chess-trainer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "predev": "node scripts/prepare-stockfish.mjs",
+    "dev": "vite",
+    "server": "node server/index.mjs",
+    "test": "node --test",
+    "prebuild": "node scripts/prepare-stockfish.mjs",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "latest",
+    "vite": "latest",
+    "typescript": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "chess.js": "^1.4.0",
+    "react-chessboard": "^5.6.1",
+    "stockfish": "19.0.2"
+  },
+  "devDependencies": {
+    "@types/react": "latest",
+    "@types/react-dom": "latest"
+  }
+}
